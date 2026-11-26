@@ -59,6 +59,9 @@ const DEFAULT_DB = {
   sessions: [],
   pending: [],
   orders: [],
+  dayArchive: {},
+  dayState: { activeDay: "" },
+  stockHistory: [],
   nextOrder: 1
 };
 
@@ -148,6 +151,136 @@ function saveDB() {
   }
 }
 
+function ensureActiveDay() {
+  const today = todayKey();
+  db.dayArchive = db.dayArchive || {};
+  db.dayState = db.dayState || { activeDay: today };
+  let changed = false;
+  if (!db.dayState.activeDay) {
+    db.dayState.activeDay = today;
+    changed = true;
+  }
+  if (db.dayState.activeDay !== today) {
+    closeDayRecord(db.dayState.activeDay, true);
+    db.dayState.activeDay = today;
+    changed = true;
+  }
+  if (!db.dayArchive[today]) {
+    db.dayArchive[today] = createDayRecord(today, false);
+    changed = true;
+  }
+  if (changed) saveDB();
+  return db.dayArchive[today];
+}
+
+function createDayRecord(day, closed = false) {
+  const orders = db.orders.filter(order => todayKey(order.date) === day);
+  return {
+    day, closed, closedAt: closed ? Date.now() : null,
+    orders: clone(orders),
+    inventorySnapshot: db.products.map(p => ({ id: p.id, name: p.name, stock: p.stock })),
+    stockHistory: db.stockHistory.filter(entry => entry.day === day).map(clone),
+    notes: ""
+  };
+}
+
+function closeDayRecord(day, auto = false) {
+  if (!day) return;
+  const record = createDayRecord(day, true);
+  record.closed = true;
+  record.closedAt = Date.now();
+  record.autoClosed = !!auto;
+  db.dayArchive[day] = record;
+  saveDB();
+}
+
+function dayOrders(day) {
+  const record = db.dayArchive?.[day];
+  return record?.orders || db.orders.filter(order => todayKey(order.date) === day);
+}
+
+function dayTotal(day) {
+  return dayOrders(day).reduce((sum, order) => sum + Number(order.total || 0), 0);
+}function renderArchive() {
+  if (!isOwner()) return;
+  ensureActiveDay();
+  const today = todayKey();
+  const currentOrders = db.orders.filter(order => todayKey(order.date) === today);
+  const activeRecord = db.dayArchive[today] || createDayRecord(today, false);
+  activeRecord.orders = clone(currentOrders);
+  activeRecord.inventorySnapshot = db.products.map(p => ({ id:p.id, name:p.name, stock:p.stock }));
+  activeRecord.stockHistory = db.stockHistory.filter(entry=>entry.day===today).map(clone);
+  db.dayArchive[today] = activeRecord; saveDB();
+  const summary = [
+    ["مبيعات اليوم", money(currentOrders.reduce((sum,o)=>sum+Number(o.total||0),0))],
+    ["عدد الفواتير", currentOrders.length],
+    ["جلسات نشطة", db.sessions.filter(s=>!s.endedAt).length],
+    ["طلبات معلقة", db.pending.length]
+  ];
+  $("archiveCurrentSummary").innerHTML = summary.map(([label,value])=>`<article class="stat-card"><span>${label}</span><strong>${value}</strong></article>`).join("");
+  const months = [...new Set(Object.keys(db.dayArchive).map(day=>day.slice(0,7)))].sort().reverse();
+  $("archiveMonths").innerHTML = months.map(month=>{
+    const days = Object.keys(db.dayArchive).filter(day=>day.startsWith(month)).sort().reverse();
+    const total = days.reduce((sum,day)=>sum+dayTotal(day),0);
+    return `<button class="archive-card" data-archive-month="${month}"><strong>${month}</strong><span>${days.length} يوم مسجل</span><b>${money(total)}</b></button>`;
+  }).join("") || `<div class="empty-state">لسه مفيش سجل شهور</div>`;
+  $("archiveDetailTitle").textContent = "تفاصيل الأرشيف";
+  $("archiveDetails").innerHTML = `<p class="muted">اختار شهر من سجل الشهور لعرض أيامه، أو افتح سجل اليوم الحالي.</p><button class="btn gold-btn" data-archive-day="${today}">فتح سجل اليوم الحالي (${today})</button>`;
+  $("archiveBackBtn").classList.add("hidden");
+}
+
+function openArchiveMonth(month) {
+  const days = Object.keys(db.dayArchive).filter(day=>day.startsWith(month)).sort().reverse();
+  $("archiveDetailTitle").textContent = `أيام شهر ${month}`;
+  $("archiveBackBtn").classList.remove("hidden");
+  $("archiveDetails").innerHTML = days.map(day=>{
+    const record=db.dayArchive[day]||createDayRecord(day);
+    return `<div class="archive-row"><div><strong>${day}</strong><small>${record.closed ? "مغلق/مُرحّل" : "مفتوح"} · ${dayOrders(day).length} فاتورة</small></div><strong>${money(dayTotal(day))}</strong><button class="btn btn-outline" data-archive-day="${day}">فتح اليوم</button></div>`;
+  }).join("") || `<div class="empty-state">لا توجد أيام محفوظة</div>`;
+}
+
+
+function openArchiveDay(day) {
+  const record = db.dayArchive[day] || createDayRecord(day, false);
+  const orders = dayOrders(day);
+  const stock = record.inventorySnapshot || [];
+  $("archiveDetailTitle").textContent = `تفاصيل يوم ${day}`;
+  $("archiveBackBtn").classList.remove("hidden");
+  const orderRows = orders.map(order=>`<div class="archive-order"><div><b>فاتورة #${order.id} · ${safeText(order.title)}</b><small>${formatDate(order.date)} · ${safeText(order.source||"")}</small>${order.comment?`<small>تعليق: ${safeText(order.comment)}</small>`:""}</div><strong>${money(order.total)}</strong><button class="btn btn-outline" data-edit-archive-order="${order.id}" data-archive-day="${day}">تعديل</button></div>`).join("") || `<div class="empty-state">لا توجد فواتير في اليوم ده</div>`;
+  const stockRows=stock.map(item=>`<div class="archive-row"><span>${safeText(item.name)}</span><b>${item.stock}</b></div>`).join("");
+  $("archiveDetails").innerHTML=`<div class="stats-grid"><article class="stat-card"><span>إجمالي المبيعات</span><strong>${money(dayTotal(day))}</strong></article><article class="stat-card"><span>عدد الفواتير</span><strong>${orders.length}</strong></article><article class="stat-card"><span>حالة اليوم</span><strong>${record.closed?"مُرحّل":"مفتوح"}</strong></article></div><div class="panel"><h4>الفواتير والطلبات</h4>${orderRows}</div><div class="panel"><h4>لقطة المخزون</h4>${stockRows||"لا يوجد مخزون محفوظ"}</div><label>ملاحظات اليوم</label><textarea id="archiveDayNotes" rows="3">${safeText(record.notes||"")}</textarea><button class="btn gold-btn" data-save-archive-notes="${day}">حفظ ملاحظات اليوم</button>`;
+}
+
+function editArchivedOrder(id, day) {
+  const record = db.dayArchive[day];
+  const order = record?.orders?.find(o=>String(o.id)===String(id)) || db.orders.find(o=>String(o.id)===String(id));
+  if (!order || !isOwner()) return;
+  const title = prompt("تعديل اسم الطلب", order.title);
+  if (title === null) return;
+  const totalText = prompt("تعديل إجمالي الفاتورة (جنيه)", String(order.total));
+  if (totalText === null) return;
+  const total = Number(totalText);
+  if (!Number.isFinite(total) || total < 0) { alert("المبلغ غير صحيح"); return; }
+  const previousTotal = Number(order.total || 0);
+  const previousTitle = order.title;
+  order.title = title.trim() || order.title;
+  order.total = total;
+  order.editedAt = Date.now();
+  order.editedBy = currentUser.username;
+  order.editLog = [...(order.editLog||[]), {at:Date.now(),by:currentUser.username,oldTotal:previousTotal,newTotal:total,oldTitle:previousTitle,newTitle:order.title}];
+  const liveOrder=db.orders.find(o=>String(o.id)===String(id));
+  if(liveOrder){liveOrder.title=order.title;liveOrder.total=order.total;liveOrder.editedAt=order.editedAt;liveOrder.editedBy=order.editedBy;liveOrder.editLog=clone(order.editLog);}
+  if(record) record.orders=record.orders.map(o=>String(o.id)===String(id)?clone(order):o);
+  saveDB(); openArchiveDay(day);
+}
+
+function saveArchiveNotes(day) {
+  const record=db.dayArchive[day] || (db.dayArchive[day]=createDayRecord(day,false));
+  record.notes=$("archiveDayNotes").value;
+  saveDB();
+  showToast("تم حفظ ملاحظات الأرشيف", "success", "السجل");
+}
+
 function loadDB() {
   try {
     const raw = localStorage.getItem(DB_KEY);
@@ -172,6 +305,9 @@ function loadDB() {
       sessions: Array.isArray(saved.sessions) ? saved.sessions : [],
       pending: Array.isArray(saved.pending) ? saved.pending : [],
       orders: Array.isArray(saved.orders) ? saved.orders : [],
+      dayArchive: saved.dayArchive && typeof saved.dayArchive === "object" ? saved.dayArchive : {},
+      dayState: saved.dayState || { activeDay: "" },
+      stockHistory: Array.isArray(saved.stockHistory) ? saved.stockHistory : [],
       nextOrder: Number(saved.nextOrder) || 1
     };
   } catch {
@@ -266,59 +402,133 @@ function getSessionPrice(session) {
 ======================================== */
 
 function init() {
-  applyTheme(localStorage.getItem(THEME_KEY) || "dark");
-  bindEvents();
+  // Bind login first, so the form remains usable if another optional
+  // interface element is missing or a non-critical startup step fails.
+  const loginForm = $("loginForm");
+  if (loginForm && !loginForm.dataset.loginBound) {
+    loginForm.addEventListener("submit", event => {
+      event.preventDefault();
+      login();
+    });
+    loginForm.dataset.loginBound = "true";
+  }
+
+  try {
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+  } catch {
+    applyTheme("dark");
+  }
+
+  try {
+    ensureActiveDay();
+  } catch (error) {
+    console.error("Mix Cafe day initialization error:", error);
+  }
+
+  try {
+    bindEvents();
+  } catch (error) {
+    console.error("Mix Cafe event binding error:", error);
+  }
+
   updateClock();
 
-  timerInterval = setInterval(() => {
-    updateClock();
-    updateSessionTimers();
-  }, 1000);
+  if (!timerInterval) {
+    timerInterval = setInterval(() => {
+      updateClock();
+      if (currentUser) updateSessionTimers();
+    }, 1000);
+  }
 
-  const stored = sessionStorage.getItem(LOGIN_KEY);
+  let stored = null;
+  try {
+    stored = sessionStorage.getItem(LOGIN_KEY);
+  } catch {
+    stored = null;
+  }
 
   if (stored) {
     try {
       const user = JSON.parse(stored);
-
       if (user.role === "owner" || user.role === "cashier") {
         enterApp(user);
       }
     } catch {
-      sessionStorage.removeItem(LOGIN_KEY);
+      try { sessionStorage.removeItem(LOGIN_KEY); } catch {}
     }
   }
 }
 
+const LOGIN_JOKES = [
+  "مش هتعرف تدخل السيستم يا لص يا حرامي 😎",
+  "الباسورد غلط يا نجم… الباب مقفول بالمفتاح 😂",
+  "محاولة لطيفة، بس السيستم مش بالساهل يا حبيبنا 🤨",
+  "إنت داخل تجرب حظك ولا إيه؟ الباسورد غلط 😅",
+  "يا باشا دي مش كلمة السر… ارجع جرّب تاني 😂",
+  "ممنوع الدخول للمتطفلين… حاول تفتكر الباسورد يا لص 😜",
+  "السيستم قالك لأ! راجع بيانات الدخول يا كبير 🙅‍♂️",
+  "قربت؟ لأ برضه 😆 اكتب الباسورد الصح",
+  "مش هتدخل بالحب يا معلم… لازم الباسورد 😁",
+  "تم كشف محاولة اقتحام كافيه ميكس… بهزر، بس الباسورد غلط 😂"
+];
+
+let loginJokeIndex = -1;
+
 function login() {
-  const username = $("loginUsername").value.trim();
-  const password = $("loginPassword").value;
+  const usernameField = $("loginUsername");
+  const passwordField = $("loginPassword");
+  const errorField = $("loginError");
 
-  const owner = db.credentials.owner;
-  const cashier = db.credentials.cashier;
+  if (!usernameField || !passwordField || !errorField) return;
 
-  if (
-    username === owner.username &&
-    password === owner.password
-  ) {
+  const username = usernameField.value.trim();
+  const password = passwordField.value;
+
+  errorField.textContent = "";
+  errorField.classList.remove("login-error-shake");
+
+  // The demo credentials always remain available, even if old browser
+  // storage contains edited or malformed credentials.
+  const owner = db.credentials?.owner || DEFAULT_DB.credentials.owner;
+  const cashier = db.credentials?.cashier || DEFAULT_DB.credentials.cashier;
+
+  const isOwnerLogin =
+    (username === owner.username && password === owner.password) ||
+    (username === DEFAULT_DB.credentials.owner.username &&
+      password === DEFAULT_DB.credentials.owner.password);
+
+  const isCashierLogin =
+    (username === cashier.username && password === cashier.password) ||
+    (username === DEFAULT_DB.credentials.cashier.username &&
+      password === DEFAULT_DB.credentials.cashier.password);
+
+  if (isOwnerLogin) {
     enterApp({ username, role: "owner" });
     return;
   }
 
-  if (
-    username === cashier.username &&
-    password === cashier.password
-  ) {
+  if (isCashierLogin) {
     enterApp({ username, role: "cashier" });
     return;
   }
 
-  $("loginError").textContent = "اسم المستخدم أو كلمة المرور غير صحيحة";
+  loginJokeIndex = (loginJokeIndex + 1) % LOGIN_JOKES.length;
+  errorField.textContent = LOGIN_JOKES[loginJokeIndex];
+  passwordField.value = "";
+  passwordField.focus();
+
+  // Re-trigger the small shake animation each failed attempt.
+  void errorField.offsetWidth;
+  errorField.classList.add("login-error-shake");
 }
 
 function enterApp(user) {
   currentUser = user;
-  sessionStorage.setItem(LOGIN_KEY, JSON.stringify(user));
+  try {
+    sessionStorage.setItem(LOGIN_KEY, JSON.stringify(user));
+  } catch (error) {
+    console.warn("Session storage unavailable:", error);
+  }
 
   $("loginScreen").classList.add("hidden");
   $("app").classList.remove("hidden");
@@ -356,7 +566,7 @@ function logout() {
 ======================================== */
 
 function navigate(page) {
-  const ownerPages = ["products", "inventory", "reports", "settings"];
+  const ownerPages = ["products", "inventory", "reports", "settings", "archive"];
 
   if (!isOwner() && ownerPages.includes(page)) {
     page = "dashboard";
@@ -416,10 +626,11 @@ function renderPage(page) {
     case "settings":
       renderSettings();
       break;
+    case "archive":
+      renderArchive();
+      break;
   }
-}
-
-/* ========================================
+}/* ========================================
    THEME
 ======================================== */
 
@@ -532,6 +743,7 @@ function clearNotifications() {
 
 function updateSessionTimers() {
   if (!currentUser) return;
+  ensureActiveDay();
 
   const now = Date.now();
   let changed = false;
@@ -701,8 +913,7 @@ function renderProducts() {
   `).join("");
 
   const search = $("productSearch").value.trim().toLowerCase();
-
-  const filtered = db.products.filter(product => {
+    const filtered = db.products.filter(product => {
     const categoryMatch =
       activeCategory === "الكل" ||
       product.category === activeCategory;
@@ -896,9 +1107,7 @@ function renderPending() {
       </div>
     </article>
   `).join("") || `<div class="empty-state">لا توجد طلبات معلقة</div>`;
-}
-
-function settlePending(id) {
+}function settlePending(id) {
   const order = db.pending.find(p => p.id === id);
   if (!order) return;
 
@@ -1098,9 +1307,7 @@ function startSession() {
   $("sessionModal").classList.add("hidden");
 
   renderAll();
-}
-
-/* ========================================
+}/* ========================================
    SESSION PAUSE / RESUME / EXTEND
 ======================================== */
 
@@ -1249,70 +1456,79 @@ function renderResourceCard(resource) {
       ? "وقت مفتوح"
       : session.mode === "games"
         ? "جيمات"
-        : "حجز محدد";
+        : "حجز ثابت";
 
-  const currentPrice = getSessionPrice(session);
+  const price = getSessionPrice(session);
 
   return `
-    <article class="resource-card ${session.pausedAt ? "paused" : "busy"}">
-
+    <article class="resource-card occupied">
       <div class="resource-top">
         <h4>${safeText(resource.name)}</h4>
-        <span class="status ${session.pausedAt ? "paused" : "busy"}">
-          ${status}
-        </span>
-      </div>
-
-      <div class="resource-time">${timer}</div>
-
-      <div class="resource-meta">
-        ${fixed ? "الوقت المتبقي" : "الوقت المنقضي"}
+        <span class="status occupied">${status}</span>
       </div>
 
       <div class="resource-meta">
-        الزبون: ${safeText(session.customer || "بدون اسم")}
+        ${session.customer
+          ? `العميل: ${safeText(session.customer)}`
+          : "بدون اسم عميل"}
       </div>
 
-      <div class="resource-price">
-        الحساب الحالي: ${money(currentPrice)}
-      </div>
-
-      ${session.mode === "games" ? `
+      ${session.notes ? `
         <div class="resource-meta">
-          الجيمات: ${session.gamesPlayed} / ${session.gamesTarget}
-        </div>
-
-        <div class="resource-meta">
-          سعر الجيم: ${money(session.gamePrice)}
+          ملاحظات: ${safeText(session.notes)}
         </div>
       ` : ""}
 
-      ${session.booking === "open" && session.mode === "time" ? `
-        <div class="resource-meta">
-          سعر الساعة: ${money(session.hourPrice)}
-        </div>
-      ` : ""}
+      <div class="resource-timer ${fixed && remaining <= 300000 ? "timer-warning" : ""}">
+        ${timer}
+      </div>
+
+      <div class="resource-meta">
+        ${fixed
+          ? `الوقت المتبقي · ${session.fixedMinutes} دقيقة`
+          : session.mode === "games"
+            ? `${session.gamesPlayed} من ${session.gamesTarget} جيم`
+            : "الوقت المنقضي"}
+      </div>
+
+      <div class="resource-meta">
+        الحساب الحالي: ${money(price)}
+      </div>
 
       <div class="resource-actions">
-        ${session.pausedAt
-          ? `<button class="btn gold-btn" data-resume="${session.id}">استكمال</button>`
-          : `<button class="btn btn-outline" data-pause="${session.id}">إيقاف</button>`
-        }
+        ${session.pausedAt ? `
+          <button class="btn gold-btn" data-resume-session="${session.id}">
+            استكمال
+          </button>
+        ` : `
+          <button class="btn btn-outline" data-pause-session="${session.id}">
+            إيقاف مؤقت
+          </button>
+        `}
 
-        ${session.mode === "games"
-          ? `<button class="btn btn-outline" data-add-game="${session.id}">جيم +</button>`
-          : `<button class="btn btn-outline" data-extend="${session.id}">ساعة +</button>`
-        }
+        ${session.mode === "games" ? `
+          <button class="btn btn-outline" data-add-game="${session.id}">
+            إضافة جيم
+          </button>
+        ` : ""}
 
-        <button class="btn btn-danger" data-end-session="${session.id}">
+        ${fixed ? `
+          <button class="btn btn-outline" data-extend-session="${session.id}">
+            تمديد ساعة
+          </button>
+        ` : session.mode === "games" ? `
+          <button class="btn btn-outline" data-extend-session="${session.id}">
+            إضافة جيم للاتفاق
+          </button>
+        ` : ""}
+
+        <button class="btn btn-danger-outline" data-end-session="${session.id}">
           إنهاء وحساب
         </button>
       </div>
     </article>
   `;
-}
-
-function renderRooms() {
+}function renderRooms() {
   const rooms = db.resources.filter(r => r.type === "room");
 
   $("roomsGrid").innerHTML = rooms.map(renderResourceCard).join("");
@@ -1498,9 +1714,7 @@ function deleteProduct(id) {
 
   saveDB();
   renderAll();
-}
-
-/* ========================================
+}/* ========================================
    INVENTORY
 ======================================== */
 
@@ -1719,9 +1933,7 @@ function resetDemo() {
   notificationHistory = [];
 
   renderAll();
-}
-
-/* ========================================
+}/* ========================================
    SESSION SELECT FOR POS
 ======================================== */
 
