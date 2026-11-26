@@ -52,7 +52,6 @@
         <button class="nav-link" data-page="games">🎱 <span>البلياردو والبينج</span></button>
         <button class="nav-link" data-page="sessions">⏱ <span>الجلسات النشطة</span></button>
         <button class="nav-link" data-page="orders">🧾 <span>الفواتير</span></button>
-        <button class="nav-link owner-only" data-page="archive">📚 <span>سجل الأيام والشهور</span></button>
 
         <div class="nav-divider owner-only"></div>
         <small class="nav-heading owner-only">إدارة الأونر</small>
@@ -60,6 +59,9 @@
         <button class="nav-link owner-only" data-page="products">📦 <span>المنتجات</span></button>
         <button class="nav-link owner-only" data-page="inventory">◉ <span>المخزون</span></button>
         <button class="nav-link owner-only" data-page="reports">▤ <span>التقارير</span></button>
+        <button class="nav-link owner-only" data-page="dailyclose">🧾 <span>الجرد وإغلاق اليوم</span></button>
+        <button class="nav-link owner-only" data-page="dayhistory">📅 <span>سجل الأيام</span></button>
+        <button class="nav-link owner-only" data-page="monthhistory">📊 <span>سجل الشهور</span></button>
         <button class="nav-link owner-only" data-page="settings">⚙ <span>الإعدادات</span></button>
       </nav>
 
@@ -168,9 +170,6 @@
               <label>اسم الطلب / الطاولة</label>
               <input id="orderTitle" placeholder="مثلاً: طاولة 3 / أحمد">
 
-              <label>تعليق / ملاحظات الطلب (اختياري)</label>
-              <textarea id="orderComment" rows="2" placeholder="مثلاً: من غير سكر، الطلب مستعجل..."></textarea>
-
               <label>ربط بجلسة (اختياري)</label>
               <select id="orderSession">
                 <option value="">بدون جلسة</option>
@@ -228,52 +227,18 @@
 
         <!-- ORDERS -->
         <section id="orders" class="page">
-          <div class="section-heading">
-            <h3>الفواتير</h3>
-          </div>
+          <div class="section-heading"><h3>الفواتير</h3></div>
           <input id="ordersSearch" placeholder="بحث برقم الفاتورة أو اسم الطلب">
           <div class="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>رقم</th>
-                  <th>الطلب</th>
-                  <th>المصدر</th>
-                  <th>الإجمالي</th>
-                  <th>التاريخ</th>
-                  <th>الفاتورة</th>
+                  <th>رقم</th><th>الطلب</th><th>المصدر</th>
+                  <th>الإجمالي</th><th>التاريخ</th><th>الفاتورة</th>
                 </tr>
               </thead>
               <tbody id="ordersTable"></tbody>
             </table>
-          </div>
-        </section>
-
-        <!-- DAILY / MONTHLY ARCHIVE -->
-        <section id="archive" class="page owner-page">
-          <div class="section-heading archive-heading">
-            <div>
-              <h3>سجل الأيام والشهور</h3>
-              <small>أرشيف المبيعات والطلبات والمخزون</small>
-            </div>
-            <button id="closeDayBtn" class="btn gold-btn">إنهاء اليوم وترحيله</button>
-          </div>
-
-          <div id="archiveCurrentSummary" class="stats-grid"></div>
-
-          <div class="panel">
-            <div class="section-heading">
-              <h3>سجل الشهور</h3>
-            </div>
-            <div id="archiveMonths" class="archive-grid"></div>
-          </div>
-
-          <div class="panel">
-            <div class="section-heading">
-              <h3 id="archiveDetailTitle">تفاصيل الأرشيف</h3>
-              <button id="archiveBackBtn" class="btn btn-outline hidden">رجوع للشهور</button>
-            </div>
-            <div id="archiveDetails"></div>
           </div>
         </section>
 
@@ -282,18 +247,12 @@
           <div class="section-heading">
             <h3>إدارة المنتجات</h3>
             <button id="addProductBtn" class="btn gold-btn">إضافة منتج +</button>
-          </div>
-
-          <div class="table-wrapper">
+          </div>          <div class="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>المنتج</th>
-                  <th>القسم</th>
-                  <th>السعر</th>
-                  <th>المخزون</th>
-                  <th>الحالة</th>
-                  <th>إجراءات</th>
+                  <th>المنتج</th><th>القسم</th><th>سعر البيع</th><th>التكلفة</th>
+                  <th>المخزون</th><th>الحالة</th><th>إجراءات</th>
                 </tr>
               </thead>
               <tbody id="productsTable"></tbody>
@@ -312,68 +271,59 @@
 
         <!-- REPORTS -->
         <section id="reports" class="page owner-page">
-          <div class="section-heading">
-            <h3>تقارير اليوم</h3>
-          </div>
-
+          <div class="section-heading"><h3>تقارير اليوم</h3></div>
           <div class="stats-grid">
-            <article class="stat-card">
-              <span>مبيعات اليوم</span>
-              <strong id="reportSales">0</strong>
-            </article>
-            <article class="stat-card">
-              <span>عدد الفواتير</span>
-              <strong id="reportOrders">0</strong>
-            </article>
-            <article class="stat-card">
-              <span>عدد الجلسات</span>
-              <strong id="reportGames">0</strong>
-            </article>
-            <article class="stat-card">
-              <span>طلبات معلقة</span>
-              <strong id="reportPending">0</strong>
-            </article>
+            <article class="stat-card"><span>مبيعات اليوم</span><strong id="reportSales">0</strong></article>
+            <article class="stat-card"><span>عدد الفواتير</span><strong id="reportOrders">0</strong></article>
+            <article class="stat-card"><span>عدد الجلسات</span><strong id="reportGames">0</strong></article>
+            <article class="stat-card"><span>طلبات معلقة</span><strong id="reportPending">0</strong></article>
           </div>
-
           <div class="panel">
             <h3>تفاصيل المبيعات</h3>
             <div id="salesBreakdown"></div>
           </div>
         </section>
 
+        <!-- DAILY CLOSE -->
+        <section id="dailyclose" class="page owner-page">
+          <div class="section-heading">
+            <h3>الجرد اليومي وإغلاق اليوم</h3>
+            <small>مراجعة المبيعات والخزنة والمخزون قبل ترحيل اليوم</small>
+          </div>
+          <div id="dailyClosingContent"></div>
+        </section>
+
+        <!-- DAY HISTORY -->
+        <section id="dayhistory" class="page owner-page">
+          <div class="section-heading">
+            <h3>سجل الأيام</h3>
+            <small>كل تقرير يومي محفوظ بعد الإقفال</small>
+          </div>
+          <div id="dayHistoryContent"></div>
+        </section>
+
+        <!-- MONTH HISTORY -->
+        <section id="monthhistory" class="page owner-page">
+          <div class="section-heading">
+            <h3>سجل الشهور</h3>
+            <small>تجميع تلقائي من تقارير الأيام المقفولة</small>
+          </div>
+          <div id="monthHistoryContent" class="archive-grid"></div>
+        </section>
+
         <!-- SETTINGS -->
         <section id="settings" class="page owner-page">
-          <div class="section-heading">
-            <h3>إعدادات الأسعار</h3>
-          </div>
+          <div class="section-heading"><h3>إعدادات الأسعار</h3></div>
 
           <div class="panel">
             <h3>أسعار الساعة</h3>
             <div class="settings-grid">
-              <div>
-                <label>PS4 / الساعة</label>
-                <input id="pricePS4" type="number" min="0">
-              </div>
-              <div>
-                <label>PS5 / الساعة</label>
-                <input id="pricePS5" type="number" min="0">
-              </div>
-              <div>
-                <label>بلياردو / الساعة</label>
-                <input id="priceBilliard" type="number" min="0">
-              </div>
-              <div>
-                <label>بينج / الساعة</label>
-                <input id="pricePing" type="number" min="0">
-              </div>
-              <div>
-                <label>بلياردو / الجيم</label>
-                <input id="gamePriceBilliard" type="number" min="0">
-              </div>
-              <div>
-                <label>بينج / الجيم</label>
-                <input id="gamePricePing" type="number" min="0">
-              </div>
+              <div><label>PS4 / الساعة</label><input id="pricePS4" type="number" min="0"></div>
+              <div><label>PS5 / الساعة</label><input id="pricePS5" type="number" min="0"></div>
+              <div><label>بلياردو / الساعة</label><input id="priceBilliard" type="number" min="0"></div>
+              <div><label>بينج / الساعة</label><input id="pricePing" type="number" min="0"></div>
+              <div><label>بلياردو / الجيم</label><input id="gamePriceBilliard" type="number" min="0"></div>
+              <div><label>بينج / الجيم</label><input id="gamePricePing" type="number" min="0"></div>
             </div>
             <button id="saveSettingsBtn" class="btn gold-btn">حفظ الأسعار</button>
           </div>
@@ -407,6 +357,18 @@
 
       </div>
     </main>
+  </div>
+
+
+  <!-- SAVED ACCOUNTING REPORT -->
+  <div id="savedDayReportModal" class="modal-overlay hidden">
+    <div class="modal accounting-report-modal">
+      <div class="modal-header">
+        <h3 id="savedDayReportTitle">التقرير المحفوظ</h3>
+        <button class="icon-btn" data-close="savedDayReportModal">✕</button>
+      </div>
+      <div id="savedDayReportBody"></div>
+    </div>
   </div>
 
   <!-- SESSION MODAL -->
@@ -497,8 +459,11 @@
         <option>حلويات</option>
       </select>
 
-      <label>السعر</label>
+      <label>سعر البيع</label>
       <input id="newProductPrice" type="number" min="0">
+
+      <label>تكلفة الشراء / الوحدة (لحساب الربح)</label>
+      <input id="newProductCost" type="number" min="0" step="0.01" value="0">
 
       <label>الكمية</label>
       <input id="newProductStock" type="number" min="0">
