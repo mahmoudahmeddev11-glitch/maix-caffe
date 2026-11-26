@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>Mix Cafe | نظام الإدارة</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <section id="loginScreen" class="login-screen">
+    <div class="login-box">
+      <div class="brand-logo">MIX <span>CAFE</span></div>
+      <p class="muted">نظام إدارة الكافيه</p>
+
+      <form id="loginForm">
+        <label>اسم المستخدم</label>
+        <input id="loginUsername" autocomplete="username" required placeholder="Username">
+
+        <label>كلمة المرور</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Password">
+
+        <div id="loginError" class="error-message"></div>
+
+        <button class="btn gold-btn full" type="submit">تسجيل الدخول</button>
+      </form>
+
+      <div class="demo-credentials">
+        <small>حساب الديمو</small>
+        <div>Owner: owner / 123456</div>
+        <div>Cashier: cashier / 111111</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <div id="app" class="app hidden">
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">MIX <span>CAFE</span></div>
+        <small>Management System</small>
+      </div>
+
+      <nav class="navigation">
+        <button class="nav-link active" data-page="dashboard">▦ <span>الرئيسية</span></button>
+        <button class="nav-link" data-page="pos">🛒 <span>الكاشير</span></button>
+        <button class="nav-link" data-page="pending">◷ <span>الطلبات المعلقة</span><b id="pendingBadge">0</b></button>
+        <button class="nav-link" data-page="rooms">🎮 <span>الرومات</span></button>
+        <button class="nav-link" data-page="games">🎱 <span>البلياردو والبينج</span></button>
+        <button class="nav-link" data-page="sessions">⏱ <span>الجلسات النشطة</span></button>
+        <button class="nav-link" data-page="orders">🧾 <span>الفواتير</span></button>
+
+        <div class="nav-divider owner-only"></div>
+        <small class="nav-heading owner-only">إدارة الأونر</small>
+
+        <button class="nav-link owner-only" data-page="products">📦 <span>المنتجات</span></button>
+        <button class="nav-link owner-only" data-page="inventory">◉ <span>المخزون</span></button>
+        <button class="nav-link owner-only" data-page="reports">▤ <span>التقارير</span></button>
+        <button class="nav-link owner-only" data-page="settings">⚙ <span>الإعدادات</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="user-box">
+          <div class="avatar">M</div>
+          <div>
+            <strong id="userName">User</strong>
+            <small id="userRole">Role</small>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn outline full">تسجيل خروج</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-right">
+          <button id="sidebarToggle" class="icon-btn mobile-only">☰</button>
+          <div>
+            <h2 id="pageTitle">الرئيسية</h2>
+            <small id="currentDate"></small>
+          </div>
+        </div>
+
+        <div class="topbar-left">
+          <span id="clock" class="clock"></span>
+          <button id="notificationsToggle" class="icon-btn notification-btn">♧<span id="notificationCount" class="notification-count hidden"></span></button>
+          <button id="themeToggle" class="icon-btn">☀</button>
+        </div>
+
+        <div id="notificationCenter" class="notification-center hidden">
+          <div class="notification-header">
+            <strong>التنبيهات</strong>
+            <button id="clearNotificationsBtn" class="text-btn">مسح</button>
+          </div>
+          <div id="notificationList"></div>
+        </div>
+      </header>
+
+      <div class="page-container">
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="page active">
+          <div class="welcome-card">
+            <div>
+              <h2>أهلاً بيك في <span>Mix Cafe</span></h2>
+              <p>تابع شغل الكافيه والجلسات والطلبات من مكان واحد.</p>
+            </div>
+            <button class="btn gold-btn" data-goto="pos">طلب جديد +</button>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <span>مبيعات اليوم</span>
+              <strong id="statSales">0 ج.م</strong>
+            </article>
+            <article class="stat-card">
+              <span>الرومات المتاحة</span>
+              <strong id="statRooms">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>الألعاب المتاحة</span>
+              <strong id="statGames">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>الطلبات المعلقة</span>
+              <strong id="statPending">0</strong>
+            </article>
+          </div>
+
+          <div class="section-heading">
+            <h3>حالة الرومات</h3>
+            <button class="text-btn" data-goto="rooms">عرض الكل</button>
+          </div>
+          <div id="dashboardRooms" class="resource-grid"></div>
+
+          <div class="two-column">
+            <div class="panel">
+              <div class="section-heading"><h3>آخر الفواتير</h3></div>
+              <div id="recentOrders"></div>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>الطلبات المعلقة</h3></div>
+              <div id="dashboardPending"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- POS -->
+        <section id="pos" class="page">
+          <div class="pos-layout">
+            <div class="products-panel panel">
+              <div class="panel-title"><h3>المنتجات</h3></div>
+              <input id="productSearch" placeholder="ابحث عن منتج...">
+              <div id="categoryTabs" class="category-tabs"></div>
+              <div id="productsGrid" class="products-grid"></div>
+            </div>
+
+            <div class="cart-panel panel">
+              <div class="panel-title">
+                <h3>الطلب الحالي</h3>
+                <span id="cartModeLabel" class="badge">طلب جديد</span>
+              </div>
+
+              <label>اسم الطلب / الطاولة</label>
+              <input id="orderTitle" placeholder="مثلاً: طاولة 3 / أحمد">
+
+              <label>ربط بجلسة (اختياري)</label>
+              <select id="orderSession">
+                <option value="">بدون جلسة</option>
+              </select>
+
+              <div id="cartItems" class="cart-items"></div>
+
+              <div class="cart-total">
+                <span>الإجمالي</span>
+                <strong id="cartTotal">0 ج.م</strong>
+              </div>
+
+              <div class="cart-buttons">
+                <button id="newOrderBtn" class="btn outline">طلب جديد</button>
+                <button id="savePendingBtn" class="btn outline">حفظ معلق</button>
+                <button id="checkoutBtn" class="btn gold-btn">دفع وإنهاء</button>
+                <button id="clearCartBtn" class="btn danger-outline">مسح الطلب</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PENDING -->
+        <section id="pending" class="page">
+          <div class="section-heading">
+            <h3>الطلبات المعلقة</h3>
+            <span id="pendingCount" class="badge">0 طلب</span>
+          </div>
+          <input id="pendingSearch" placeholder="بحث بالاسم أو رقم الطاولة">
+          <div id="pendingGrid" class="pending-grid"></div>
+        </section>
+
+        <!-- ROOMS -->
+        <section id="rooms" class="page">
+          <div class="section-heading">
+            <h3>رومات البلايستيشن</h3>
+            <small>حجز بوقت محدد أو وقت مفتوح</small>
+          </div>
+          <div id="roomsGrid" class="resource-grid"></div>
+        </section>
+
+        <!-- GAMES -->
+        <section id="games" class="page">
+          <div class="section-heading"><h3>البلياردو</h3></div>
+          <div id="billiardGrid" class="resource-grid"></div>
+          <div class="section-heading"><h3>البينج بونج</h3></div>
+          <div id="pingGrid" class="resource-grid"></div>
+        </section>
+
+        <!-- SESSIONS -->
+        <section id="sessions" class="page">
+          <div class="section-heading"><h3>الجلسات النشطة</h3></div>
+          <div id="sessionsGrid" class="resource-grid"></div>
+        </section>
+
+        <!-- ORDERS -->
+        <section id="orders" class="page">
+          <div class="section-heading"><h3>الفواتير</h3></div>
+          <input id="ordersSearch" placeholder="بحث برقم الفاتورة أو اسم الطلب">
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>رقم</th><th>الطلب</th><th>المصدر</th>
+                  <th>الإجمالي</th><th>التاريخ</th><th>الفاتورة</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTable"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- PRODUCTS OWNER -->
+        <section id="products" class="page owner-page">
+          <div class="section-heading">
+            <h3>إدارة المنتجات</h3>
+            <button id="addProductBtn" class="btn gold-btn">إضافة منتج +</button>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>المنتج</th><th>القسم</th><th>السعر</th>
+                  <th>المخزون</th><th>الحالة</th><th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="productsTable"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- INVENTORY -->
+        <section id="inventory" class="page owner-page">
+          <div class="section-heading">
+            <h3>إدارة المخزون</h3>
+            <small>🟢 جيد · 🟠 قرب يخلص · 🔴 نفد</small>
+          </div>
+          <div id="inventoryGrid" class="inventory-grid"></div>
+        </section>
+
+        <!-- REPORTS -->
+        <section id="reports" class="page owner-page">
+          <div class="section-heading"><h3>تقارير اليوم</h3></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>مبيعات اليوم</span><strong id="reportSales">0</strong></article>
+            <article class="stat-card"><span>عدد الفواتير</span><strong id="reportOrders">0</strong></article>
+            <article class="stat-card"><span>عدد الجلسات</span><strong id="reportGames">0</strong></article>
+            <article class="stat-card"><span>طلبات معلقة</span><strong id="reportPending">0</strong></article>
+          </div>
+          <div class="panel">
+            <h3>تفاصيل المبيعات</h3>
+            <div id="salesBreakdown"></div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="settings" class="page owner-page">
+          <div class="section-heading"><h3>إعدادات الأسعار</h3></div>
+
+          <div class="panel">
+            <h3>أسعار الساعة</h3>
+            <div class="settings-grid">
+              <div><label>PS4 / الساعة</label><input id="pricePS4" type="number" min="0"></div>
+              <div><label>PS5 / الساعة</label><input id="pricePS5" type="number" min="0"></div>
+              <div><label>بلياردو / الساعة</label><input id="priceBilliard" type="number" min="0"></div>
+              <div><label>بينج / الساعة</label><input id="pricePing" type="number" min="0"></div>
+              <div><label>بلياردو / الجيم</label><input id="gamePriceBilliard" type="number" min="0"></div>
+              <div><label>بينج / الجيم</label><input id="gamePricePing" type="number" min="0"></div>
+            </div>
+            <button id="saveSettingsBtn" class="btn gold-btn">حفظ الأسعار</button>
+          </div>
+
+          <div class="panel">
+            <h3>تغيير حساب الأونر</h3>
+            <p class="muted">تأكيد كلمة المرور الحالية مطلوب.</p>
+
+            <label>كلمة المرور الحالية</label>
+            <input id="currentPassword" type="password">
+
+            <label>اسم المستخدم الجديد</label>
+            <input id="newUsername" autocomplete="off">
+
+            <label>كلمة المرور الجديدة</label>
+            <input id="newPassword" type="password">
+
+            <label>تأكيد كلمة المرور</label>
+            <input id="confirmPassword" type="password">
+
+            <button id="changeCredentialsBtn" class="btn gold-btn">تحديث بيانات الحساب</button>
+            <div id="credentialsMessage" class="message"></div>
+          </div>
+
+          <div class="panel danger-panel">
+            <h3>إعادة ضبط الديمو</h3>
+            <p>حذف البيانات الحالية وإعادة النظام إلى بيانات البداية.</p>
+            <button id="resetDemoBtn" class="btn danger-btn">إعادة ضبط البيانات</button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- SESSION MODAL -->
+  <div id="sessionModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="sessionModalTitle">بدء جلسة</h3>
+        <button class="icon-btn" data-close="sessionModal">✕</button>
+      </div>
+
+      <input id="sessionResourceId" type="hidden">
+
+      <label>المكان</label>
+      <input id="sessionResourceName" readonly>
+
+      <label>اسم الزبون (اختياري)</label>
+      <input id="sessionCustomer" placeholder="اسم الزبون">
+
+      <label>ملاحظات (اختياري)</label>
+      <input id="sessionNotes" placeholder="ملاحظات">
+
+      <div class="booking-options">
+        <label class="radio-card">
+          <input type="radio" name="bookingType" value="fixed" checked>
+          <span>وقت محدد</span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="bookingType" value="open">
+          <span>وقت مفتوح</span>
+        </label>
+      </div>
+
+      <div id="fixedBookingFields">
+        <label>مدة الحجز</label>
+        <select id="sessionDuration">
+          <option value="30">30 دقيقة</option>
+          <option value="60" selected>ساعة</option>
+          <option value="90">ساعة ونصف</option>
+          <option value="120">ساعتين</option>
+          <option value="180">3 ساعات</option>
+          <option value="240">4 ساعات</option>
+          <option value="custom">مدة مخصصة</option>
+        </select>
+        <div id="customDurationBox" class="hidden">
+          <label>المدة بالدقائق</label>
+          <input id="customDuration" type="number" min="1" value="60">
+        </div>
+      </div>
+
+      <div id="gameBookingFields">
+        <label>نوع حساب اللعب</label>
+        <select id="gameMode">
+          <option value="time">بالوقت</option>
+          <option value="games">بالجيمات</option>
+        </select>
+
+        <div id="gameCountBox" class="hidden">
+          <label>عدد الجيمات المطلوب</label>
+          <input id="gameCount" type="number" min="1" value="1">
+        </div>
+      </div>
+
+      <div id="sessionPriceHint" class="price-hint"></div>
+      <button id="startSessionBtn" class="btn gold-btn full">بدء الجلسة</button>
+    </div>
+  </div>
+
+  <!-- PRODUCT MODAL -->
+  <div id="productModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="productModalTitle">منتج جديد</h3>
+        <button class="icon-btn" data-close="productModal">✕</button>
+      </div>
+
+      <input id="editProductId" type="hidden">
+
+      <label>اسم المنتج</label>
+      <input id="newProductName">
+
+      <label>القسم</label>
+      <select id="newProductCategory">
+        <option>مشروبات ساخنة</option>
+        <option>مشروبات باردة</option>
+        <option>عصائر</option>
+        <option>إضافات</option>
+        <option>حلويات</option>
+      </select>
+
+      <label>السعر</label>
+      <input id="newProductPrice" type="number" min="0">
+
+      <label>الكمية</label>
+      <input id="newProductStock" type="number" min="0">
+
+      <label>حد التنبيه للمخزون</label>
+      <input id="newProductLowStock" type="number" min="0" value="5">
+
+      <button id="saveProductBtn" class="btn gold-btn full">حفظ المنتج</button>
+    </div>
+  </div>
+
+  <!-- RECEIPT -->
+  <div id="receiptModal" class="modal-overlay hidden">
+    <div class="modal receipt-modal">
+      <div class="modal-header">
+        <h3>الفاتورة</h3>
+        <button class="icon-btn" data-close="receiptModal">✕</button>
+      </div>
+      <div id="receiptContent"></div>
+      <button id="printReceiptBtn" class="btn gold-btn full">طباعة</button>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
